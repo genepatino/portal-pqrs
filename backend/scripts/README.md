@@ -10,6 +10,7 @@ Los scripts de Python se corren desde `backend/` con el entorno activo (`source 
 | `python -m scripts.verificar_env` | Compara las credenciales del `.env` de la raíz con `backend/.env`, sin mostrarlas. | No |
 | `python -m scripts.probar_conexion` | Se conecta con el `engine` de `app/database.py` y muestra versión, usuario y base. | Sí |
 | `python -m scripts.ver_esquema` | Muestra el SQL que generan los modelos y lista sus relaciones. | No |
+| `python -m scripts.crear_funcionario <email>` | Convierte en funcionario a un usuario ya registrado. | Sí |
 
 ## Orden para revisar que todo funciona
 

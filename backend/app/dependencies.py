@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Usuario
+from app.models import Rol, Usuario
 from app.security import decodificar_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -29,4 +29,15 @@ def get_usuario_actual(
     if usuario is None:
         raise credenciales_invalidas
 
+    return usuario
+
+
+def get_funcionario_actual(
+    usuario: Annotated[Usuario, Depends(get_usuario_actual)],
+) -> Usuario:
+    if usuario.rol != Rol.funcionario:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo los funcionarios pueden realizar esta acción",
+        )
     return usuario
