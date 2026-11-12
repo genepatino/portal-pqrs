@@ -43,3 +43,20 @@ class SolicitudRespuesta(BaseModel):
     estado: EstadoSolicitud
     creado_en: datetime
     actualizado_en: datetime
+
+
+class UsuarioResumen(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    email: EmailStr
+
+
+class SolicitudGestion(SolicitudRespuesta):
+    ciudadano: UsuarioResumen
+    funcionario: UsuarioResumen | None
+
+
+class CambioEstado(BaseModel):
+    estado: EstadoSolicitud
