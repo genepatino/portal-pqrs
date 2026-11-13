@@ -60,3 +60,20 @@ class SolicitudGestion(SolicitudRespuesta):
 
 class CambioEstado(BaseModel):
     estado: EstadoSolicitud
+
+
+class RespuestaCrear(BaseModel):
+    mensaje: str = Field(min_length=5, max_length=5000)
+
+
+class RespuestaDetalle(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    mensaje: str
+    autor: UsuarioResumen
+    creado_en: datetime
+
+
+class SolicitudDetalle(SolicitudRespuesta):
+    respuestas: list[RespuestaDetalle]

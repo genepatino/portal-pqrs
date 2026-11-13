@@ -73,7 +73,9 @@ class Solicitud(Base):
         back_populates="solicitudes_asignadas", foreign_keys=[funcionario_id]
     )
     respuestas: Mapped[list["Respuesta"]] = relationship(
-        back_populates="solicitud", cascade="all, delete-orphan"
+        back_populates="solicitud",
+        cascade="all, delete-orphan",
+        order_by="Respuesta.creado_en",
     )
 
 

@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.dependencies import get_usuario_actual
-from app.models import Solicitud, Usuario
-from app.schemas import SolicitudCrear, SolicitudRespuesta
+from app.models import Respuesta, Rol, Solicitud, Usuario
+from app.schemas import SolicitudCrear, SolicitudDetalle, SolicitudRespuesta
 
 router = APIRouter(prefix="/solicitudes", tags=["solicitudes"])
 
@@ -51,3 +51,27 @@ def listar_mis_solicitudes(
         .order_by(Solicitud.creado_en.desc())
     )
     return db.scalars(consulta).all()
+
+
+@router.get("/{solicitud_id}", response_model=SolicitudDetalle)
+def ver_solicitud(
+    solicitud_id: int,
+    usuario: Annotated[Usuario, Depends(get_usuario_actual)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    consulta = (
+        select(Solicitud)
+        .where(Solicitud.id == solicitud_id)
+        .options(selectinload(Solicitud.respuestas).selectinload(Respuesta.autor))
+    )
+    solicitud = db.scalar(consulta)
+
+    if solicitud is None or (
+        usuario.rol == Rol.ciudadano and solicitud.ciudadano_id != usuario.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Solicitud no encontrada",
+        )
+
+    return solicitud
