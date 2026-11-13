@@ -23,6 +23,21 @@ python -m scripts.probar_conexion   # 3. la API puede conectarse
 python -m scripts.ver_esquema       # 4. los modelos no tienen errores
 ```
 
+## Pruebas automáticas
+
+Las pruebas usan una base de datos aparte, `pqrs_test`, en el mismo contenedor. Se crea una sola vez (y otra vez si se borra el volumen):
+
+```bash
+docker compose exec db psql -U pqrs_user -d postgres -c "CREATE DATABASE pqrs_test"
+```
+
+Para correrlas, desde `backend/` con el entorno activo:
+
+```bash
+pytest           # todas las pruebas
+pytest -v        # mostrando el nombre de cada prueba
+```
+
 ## Comandos de Alembic
 
 Desde `backend/` con el entorno activo:
