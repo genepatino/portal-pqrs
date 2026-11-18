@@ -1,0 +1,66 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pqrs_user
+          POSTGRES_PASSWORD: clavedeci
+          POSTGRES_DB: pqrs_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pqrs_user -d pqrs_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    # Valores falsos, solo para esta máquina temporal de CI.
+    env:
+      DATABASE_URL: postgresql+psycopg://pqrs_user:clavedeci@localhost:5432/pqrs_db
+      SECRET_KEY: clave-solo-para-ci-no-usar-en-produccion-0123456789
+      PGPASSWORD: clavedeci
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Crear la base de datos de pruebas
+        run: psql -h localhost -U pqrs_user -d pqrs_db -c "CREATE DATABASE pqrs_test"
+
+      - name: Aplicar migraciones y revisar que coinciden con los modelos
+        run: |
+          alembic upgrade head
+          alembic check
+
+      - name: Correr las pruebas
+        run: pytest -v
