@@ -60,6 +60,18 @@ def registrar_y_autenticar(
     return {"Authorization": f"Bearer {respuesta.json()['access_token']}"}
 
 
+def crear_solicitud(cliente: TestClient, headers: dict[str, str], **cambios) -> dict:
+    datos = {
+        "tipo": "queja",
+        "asunto": "Demora en la atención",
+        "descripcion": "Llevo dos semanas esperando una respuesta.",
+        **cambios,
+    }
+    respuesta = cliente.post("/solicitudes", headers=headers, json=datos)
+    assert respuesta.status_code == 201
+    return respuesta.json()
+
+
 @pytest.fixture
 def headers_ciudadano(cliente: TestClient) -> dict[str, str]:
     return registrar_y_autenticar(cliente, "Ana Ciudadana", "ana@test.co")
