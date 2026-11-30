@@ -6,58 +6,61 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_usuario_actual
-from app.models import Usuario
-from app.schemas import Token, UsuarioCrear, UsuarioRespuesta
-from app.security import crear_token_acceso, hashear_password, verificar_password
+from app.dependencies import get_current_user
+from app.models import User
+from app.schemas import Token, UserCreate, UserRead
+from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post(
-    "/registro",
-    response_model=UsuarioRespuesta,
+    "/register",
+    response_model=UserRead,
     status_code=status.HTTP_201_CREATED,
 )
-def registrar_usuario(datos: UsuarioCrear, db: Annotated[Session, Depends(get_db)]):
-    email = datos.email.lower()
+def register_user(data: UserCreate, db: Annotated[Session, Depends(get_db)]):
+    email = data.email.lower()
 
-    existente = db.scalar(select(Usuario).where(Usuario.email == email))
-    if existente:
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Ya existe un usuario con ese email",
+            detail="A user with this email already exists",
         )
 
-    usuario = Usuario(
-        nombre=datos.nombre,
+    # The role is never taken from the client: every new account is a citizen.
+    user = User(
+        name=data.name,
         email=email,
-        password_hash=hashear_password(datos.password),
+        password_hash=hash_password(data.password),
     )
-    db.add(usuario)
+    db.add(user)
     db.commit()
-    db.refresh(usuario)
-    return usuario
+    db.refresh(user)
+    return user
 
 
 @router.post("/login", response_model=Token)
-def iniciar_sesion(
-    formulario: Annotated[OAuth2PasswordRequestForm, Depends()],
+def login(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[Session, Depends(get_db)],
 ):
-    email = formulario.username.lower()
-    usuario = db.scalar(select(Usuario).where(Usuario.email == email))
+    # OAuth2 calls the field "username"; in this API it holds the email.
+    email = form.username.lower()
+    user = db.scalar(select(User).where(User.email == email))
 
-    if usuario is None or not verificar_password(formulario.password, usuario.password_hash):
+    # Same message for both cases so the API does not reveal which emails exist.
+    if user is None or not verify_password(form.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email o contraseña incorrectos",
+            detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return Token(access_token=crear_token_acceso(usuario.id))
+    return Token(access_token=create_access_token(user.id))
 
 
-@router.get("/yo", response_model=UsuarioRespuesta)
-def leer_usuario_actual(usuario: Annotated[Usuario, Depends(get_usuario_actual)]):
-    return usuario
+@router.get("/me", response_model=UserRead)
+def read_current_user(user: Annotated[User, Depends(get_current_user)]):
+    return user

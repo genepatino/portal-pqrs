@@ -5,7 +5,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from app import models  # noqa: F401  (importarlo registra los modelos en Base)
+from app import models  # noqa: F401  (importing it registers the models in Base)
 from app.config import settings
 from app.database import Base
 
@@ -13,7 +13,7 @@ from app.database import Base
 # access to the values within the .ini file in use.
 config = context.config
 
-# La URL sale de backend/.env (vía settings), no de alembic.ini, para no subir credenciales.
+# The URL comes from settings (env vars / backend/.env), not alembic.ini, so no credentials are committed.
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
 # Interpret the config file for Python logging.

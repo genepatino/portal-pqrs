@@ -5,8 +5,8 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
 
-# pool_pre_ping revisa que la conexión siga viva antes de usarla
-# (Neon cierra las conexiones cuando suspende la base por inactividad).
+# pool_pre_ping checks that a pooled connection is still alive before using it
+# (Neon closes connections when it suspends an idle database).
 engine = create_engine(settings.database_url, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False)

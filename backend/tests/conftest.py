@@ -8,33 +8,35 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.models import Rol, Usuario
+from app.models import Role, User
 
-# Misma URL que desarrollo, pero con la base de datos pqrs_test.
-URL_PRUEBAS = make_url(settings.database_url).set(database="pqrs_test")
+# Same server and credentials as development, but a separate database: pqrs_test.
+TEST_DATABASE_URL = make_url(settings.database_url).set(database="pqrs_test")
 
-engine_pruebas = create_engine(URL_PRUEBAS)
-SesionPruebas = sessionmaker(bind=engine_pruebas, autoflush=False)
+test_engine = create_engine(TEST_DATABASE_URL)
+TestSession = sessionmaker(bind=test_engine, autoflush=False)
 
 
 @pytest.fixture(scope="session", autouse=True)
-def crear_tablas():
-    Base.metadata.create_all(engine_pruebas)
+def create_tables():
+    """Create the tables once for the whole test run and drop them at the end."""
+    Base.metadata.create_all(test_engine)
     yield
-    Base.metadata.drop_all(engine_pruebas)
-    engine_pruebas.dispose()
+    Base.metadata.drop_all(test_engine)
+    test_engine.dispose()
 
 
 @pytest.fixture(autouse=True)
-def limpiar_tablas():
+def clean_tables():
+    """Empty every table after each test so tests never depend on each other."""
     yield
-    tablas = ", ".join(tabla.name for tabla in Base.metadata.sorted_tables)
-    with engine_pruebas.begin() as conn:
-        conn.execute(text(f"TRUNCATE {tablas} RESTART IDENTITY CASCADE"))
+    tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+    with test_engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
-def get_db_pruebas() -> Generator[Session, None, None]:
-    db = SesionPruebas()
+def get_test_db() -> Generator[Session, None, None]:
+    db = TestSession()
     try:
         yield db
     finally:
@@ -42,51 +44,55 @@ def get_db_pruebas() -> Generator[Session, None, None]:
 
 
 @pytest.fixture
-def cliente() -> Generator[TestClient, None, None]:
-    app.dependency_overrides[get_db] = get_db_pruebas
-    with TestClient(app) as cliente_http:
-        yield cliente_http
+def client() -> Generator[TestClient, None, None]:
+    # Every endpoint that depends on get_db receives the test database instead.
+    app.dependency_overrides[get_db] = get_test_db
+    with TestClient(app) as test_client:
+        yield test_client
     app.dependency_overrides.clear()
 
 
-def registrar_y_autenticar(
-    cliente: TestClient, nombre: str, email: str, password: str = "clave12345"
+def register_and_login(
+    client: TestClient, name: str, email: str, password: str = "password123"
 ) -> dict[str, str]:
-    cliente.post(
-        "/auth/registro",
-        json={"nombre": nombre, "email": email, "password": password},
+    """Register a user and return the Authorization header with their token."""
+    client.post(
+        "/auth/register",
+        json={"name": name, "email": email, "password": password},
     )
-    respuesta = cliente.post("/auth/login", data={"username": email, "password": password})
-    return {"Authorization": f"Bearer {respuesta.json()['access_token']}"}
+    response = client.post("/auth/login", data={"username": email, "password": password})
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def crear_solicitud(cliente: TestClient, headers: dict[str, str], **cambios) -> dict:
-    datos = {
-        "tipo": "queja",
-        "asunto": "Demora en la atención",
-        "descripcion": "Llevo dos semanas esperando una respuesta.",
-        **cambios,
+def create_ticket(client: TestClient, headers: dict[str, str], **overrides) -> dict:
+    """Create a valid ticket; keyword arguments replace any of the default fields."""
+    data = {
+        "type": "complaint",
+        "subject": "Slow customer service",
+        "description": "I have been waiting two weeks for an answer.",
+        **overrides,
     }
-    respuesta = cliente.post("/solicitudes", headers=headers, json=datos)
-    assert respuesta.status_code == 201
-    return respuesta.json()
+    response = client.post("/tickets", headers=headers, json=data)
+    assert response.status_code == 201
+    return response.json()
 
 
 @pytest.fixture
-def headers_ciudadano(cliente: TestClient) -> dict[str, str]:
-    return registrar_y_autenticar(cliente, "Ana Ciudadana", "ana@test.co")
+def citizen_headers(client: TestClient) -> dict[str, str]:
+    return register_and_login(client, "Ana Citizen", "ana@test.co")
 
 
 @pytest.fixture
-def headers_otro_ciudadano(cliente: TestClient) -> dict[str, str]:
-    return registrar_y_autenticar(cliente, "Beto Ciudadano", "beto@test.co")
+def other_citizen_headers(client: TestClient) -> dict[str, str]:
+    return register_and_login(client, "Beto Citizen", "beto@test.co")
 
 
 @pytest.fixture
-def headers_funcionario(cliente: TestClient) -> dict[str, str]:
-    headers = registrar_y_autenticar(cliente, "Fabio Funcionario", "fabio@test.co")
-    with SesionPruebas() as db:
-        usuario = db.scalar(select(Usuario).where(Usuario.email == "fabio@test.co"))
-        usuario.rol = Rol.funcionario
+def officer_headers(client: TestClient) -> dict[str, str]:
+    headers = register_and_login(client, "Fabio Officer", "fabio@test.co")
+    # The API never creates officers, so the test promotes the user directly in the database.
+    with TestSession() as db:
+        user = db.scalar(select(User).where(User.email == "fabio@test.co"))
+        user.role = Role.officer
         db.commit()
     return headers

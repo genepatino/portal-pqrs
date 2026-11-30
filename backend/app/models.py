@@ -7,88 +7,91 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
-class Rol(str, enum.Enum):
-    ciudadano = "ciudadano"
-    funcionario = "funcionario"
+class Role(str, enum.Enum):
+    citizen = "citizen"
+    officer = "officer"
 
 
-class TipoSolicitud(str, enum.Enum):
-    peticion = "peticion"
-    queja = "queja"
-    reclamo = "reclamo"
-    sugerencia = "sugerencia"
+class TicketType(str, enum.Enum):
+    petition = "petition"
+    complaint = "complaint"
+    claim = "claim"
+    suggestion = "suggestion"
 
 
-class EstadoSolicitud(str, enum.Enum):
-    radicada = "radicada"
-    en_tramite = "en_tramite"
-    respondida = "respondida"
-    cerrada = "cerrada"
+class TicketStatus(str, enum.Enum):
+    submitted = "submitted"
+    in_progress = "in_progress"
+    answered = "answered"
+    closed = "closed"
 
 
-class Usuario(Base):
-    __tablename__ = "usuarios"
+class User(Base):
+    __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nombre: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    rol: Mapped[Rol] = mapped_column(default=Rol.ciudadano)
-    creado_en: Mapped[datetime] = mapped_column(
+    role: Mapped[Role] = mapped_column(default=Role.citizen)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
-    solicitudes: Mapped[list["Solicitud"]] = relationship(
-        back_populates="ciudadano", foreign_keys="Solicitud.ciudadano_id"
+    # Two foreign keys point from tickets to users, so each relationship
+    # must say which one it uses.
+    tickets: Mapped[list["Ticket"]] = relationship(
+        back_populates="citizen", foreign_keys="Ticket.citizen_id"
     )
-    solicitudes_asignadas: Mapped[list["Solicitud"]] = relationship(
-        back_populates="funcionario", foreign_keys="Solicitud.funcionario_id"
+    assigned_tickets: Mapped[list["Ticket"]] = relationship(
+        back_populates="officer", foreign_keys="Ticket.officer_id"
     )
 
 
-class Solicitud(Base):
-    __tablename__ = "solicitudes"
+class Ticket(Base):
+    __tablename__ = "tickets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    radicado: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
-    tipo: Mapped[TipoSolicitud] = mapped_column()
-    asunto: Mapped[str] = mapped_column(String(200))
-    descripcion: Mapped[str] = mapped_column(Text)
-    estado: Mapped[EstadoSolicitud] = mapped_column(default=EstadoSolicitud.radicada)
-    ciudadano_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
-    funcionario_id: Mapped[int | None] = mapped_column(
-        ForeignKey("usuarios.id"), index=True
+    # Filled in after the insert, once the id is known (PQRS-2026-000001).
+    tracking_number: Mapped[str | None] = mapped_column(
+        String(20), unique=True, index=True
     )
-    creado_en: Mapped[datetime] = mapped_column(
+    type: Mapped[TicketType] = mapped_column()
+    subject: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[TicketStatus] = mapped_column(default=TicketStatus.submitted)
+    citizen_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    officer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    actualizado_en: Mapped[datetime] = mapped_column(
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    ciudadano: Mapped["Usuario"] = relationship(
-        back_populates="solicitudes", foreign_keys=[ciudadano_id]
+    citizen: Mapped["User"] = relationship(
+        back_populates="tickets", foreign_keys=[citizen_id]
     )
-    funcionario: Mapped["Usuario | None"] = relationship(
-        back_populates="solicitudes_asignadas", foreign_keys=[funcionario_id]
+    officer: Mapped["User | None"] = relationship(
+        back_populates="assigned_tickets", foreign_keys=[officer_id]
     )
-    respuestas: Mapped[list["Respuesta"]] = relationship(
-        back_populates="solicitud",
+    replies: Mapped[list["Reply"]] = relationship(
+        back_populates="ticket",
         cascade="all, delete-orphan",
-        order_by="Respuesta.creado_en",
+        order_by="Reply.created_at",
     )
 
 
-class Respuesta(Base):
-    __tablename__ = "respuestas"
+class Reply(Base):
+    __tablename__ = "replies"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    solicitud_id: Mapped[int] = mapped_column(ForeignKey("solicitudes.id"), index=True)
-    autor_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
-    mensaje: Mapped[str] = mapped_column(Text)
-    creado_en: Mapped[datetime] = mapped_column(
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
-    solicitud: Mapped["Solicitud"] = relationship(back_populates="respuestas")
-    autor: Mapped["Usuario"] = relationship()
+    ticket: Mapped["Ticket"] = relationship(back_populates="replies")
+    author: Mapped["User"] = relationship()

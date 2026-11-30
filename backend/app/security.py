@@ -5,26 +5,29 @@ from pwdlib import PasswordHash
 
 from app.config import settings
 
-password_hash = PasswordHash.recommended()
+# Argon2 with the library's recommended settings (a random salt per hash).
+password_hasher = PasswordHash.recommended()
 
 
-def hashear_password(password: str) -> str:
-    return password_hash.hash(password)
+def hash_password(password: str) -> str:
+    return password_hasher.hash(password)
 
 
-def verificar_password(password: str, hash_guardado: str) -> bool:
-    return password_hash.verify(password, hash_guardado)
+def verify_password(password: str, stored_hash: str) -> bool:
+    return password_hasher.verify(password, stored_hash)
 
 
-def crear_token_acceso(usuario_id: int) -> str:
-    expira = datetime.now(timezone.utc) + timedelta(
+def create_access_token(user_id: int) -> str:
+    expires_at = datetime.now(timezone.utc) + timedelta(
         minutes=settings.access_token_expire_minutes
     )
-    payload = {"sub": str(usuario_id), "exp": expira}
+    # The JWT spec requires "sub" to be a string.
+    payload = {"sub": str(user_id), "exp": expires_at}
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
 
-def decodificar_token(token: str) -> int | None:
+def decode_token(token: str) -> int | None:
+    """Return the user id stored in the token, or None if it is invalid or expired."""
     try:
         payload = jwt.decode(
             token,
@@ -35,4 +38,3 @@ def decodificar_token(token: str) -> int | None:
     except jwt.InvalidTokenError:
         return None
     return int(payload["sub"])
-

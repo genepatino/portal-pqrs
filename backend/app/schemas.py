@@ -2,23 +2,33 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from app.models import EstadoSolicitud, Rol, TipoSolicitud
+from app.models import Role, TicketStatus, TicketType
+
+# Naming convention: *Create = data the client sends, *Read = data the API returns.
 
 
-class UsuarioCrear(BaseModel):
-    nombre: str = Field(min_length=2, max_length=100)
+class UserCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
 
-class UsuarioRespuesta(BaseModel):
+class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    nombre: str
+    name: str
     email: EmailStr
-    rol: Rol
-    creado_en: datetime
+    role: Role
+    created_at: datetime
+
+
+class UserSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    email: EmailStr
 
 
 class Token(BaseModel):
@@ -26,54 +36,46 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
-class SolicitudCrear(BaseModel):
-    tipo: TipoSolicitud
-    asunto: str = Field(min_length=5, max_length=200)
-    descripcion: str = Field(min_length=10, max_length=5000)
+class TicketCreate(BaseModel):
+    type: TicketType
+    subject: str = Field(min_length=5, max_length=200)
+    description: str = Field(min_length=10, max_length=5000)
 
 
-class SolicitudRespuesta(BaseModel):
+class TicketRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    radicado: str
-    tipo: TipoSolicitud
-    asunto: str
-    descripcion: str
-    estado: EstadoSolicitud
-    creado_en: datetime
-    actualizado_en: datetime
+    tracking_number: str
+    type: TicketType
+    subject: str
+    description: str
+    status: TicketStatus
+    created_at: datetime
+    updated_at: datetime
 
 
-class UsuarioResumen(BaseModel):
+class TicketWithUsers(TicketRead):
+    citizen: UserSummary
+    officer: UserSummary | None
+
+
+class StatusUpdate(BaseModel):
+    status: TicketStatus
+
+
+class ReplyCreate(BaseModel):
+    message: str = Field(min_length=5, max_length=5000)
+
+
+class ReplyRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    nombre: str
-    email: EmailStr
+    message: str
+    author: UserSummary
+    created_at: datetime
 
 
-class SolicitudGestion(SolicitudRespuesta):
-    ciudadano: UsuarioResumen
-    funcionario: UsuarioResumen | None
-
-
-class CambioEstado(BaseModel):
-    estado: EstadoSolicitud
-
-
-class RespuestaCrear(BaseModel):
-    mensaje: str = Field(min_length=5, max_length=5000)
-
-
-class RespuestaDetalle(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    mensaje: str
-    autor: UsuarioResumen
-    creado_en: datetime
-
-
-class SolicitudDetalle(SolicitudRespuesta):
-    respuestas: list[RespuestaDetalle]
+class TicketDetail(TicketRead):
+    replies: list[ReplyRead]

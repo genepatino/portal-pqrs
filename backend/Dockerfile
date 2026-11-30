@@ -15,6 +15,6 @@ USER appuser
 
 EXPOSE 8000
 
-# Aplica las migraciones pendientes y levanta la API.
-# PORT lo definen plataformas como Render; si no existe, usa 8000.
+# Apply pending migrations, then start the API.
+# Platforms like Render set PORT; it falls back to 8000.
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

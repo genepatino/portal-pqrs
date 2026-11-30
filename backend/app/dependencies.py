@@ -5,39 +5,40 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Rol, Usuario
-from app.security import decodificar_token
+from app.models import Role, User
+from app.security import decode_token
 
+# Reads the "Authorization: Bearer <token>" header and tells Swagger where to log in.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
-def get_usuario_actual(
+def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
     db: Annotated[Session, Depends(get_db)],
-) -> Usuario:
-    credenciales_invalidas = HTTPException(
+) -> User:
+    invalid_credentials = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Token inválido o vencido",
+        detail="Invalid or expired token",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    usuario_id = decodificar_token(token)
-    if usuario_id is None:
-        raise credenciales_invalidas
+    user_id = decode_token(token)
+    if user_id is None:
+        raise invalid_credentials
 
-    usuario = db.get(Usuario, usuario_id)
-    if usuario is None:
-        raise credenciales_invalidas
+    user = db.get(User, user_id)
+    if user is None:
+        raise invalid_credentials
 
-    return usuario
+    return user
 
 
-def get_funcionario_actual(
-    usuario: Annotated[Usuario, Depends(get_usuario_actual)],
-) -> Usuario:
-    if usuario.rol != Rol.funcionario:
+def get_current_officer(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.role != Role.officer:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo los funcionarios pueden realizar esta acción",
+            detail="Only officers can perform this action",
         )
-    return usuario
+    return user
